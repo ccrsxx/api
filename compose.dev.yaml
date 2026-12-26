@@ -1,0 +1,29 @@
+services:
+  api:
+    image: api:dev
+    build:
+      context: .
+      args:
+        GO_VERSION: '1.27.5'
+    container_name: api
+    restart: unless-stopped
+    ports:
+      - '4000:4000'
+    env_file:
+      - .env.local
+    environment:
+      - TZ=Asia/Jakarta
+      - PORT=4000
+      - MONITORING_PORT=2112
+      - APP_ENV=production
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - 'no-new-privileges:true'
+    networks:
+      - monitoring
+
+networks:
+  monitoring:
+    external: true
