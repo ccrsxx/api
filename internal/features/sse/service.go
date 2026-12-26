@@ -97,7 +97,7 @@ func (s *Service) AddClient(ctx context.Context, clientChan chan string, ipAddre
 	sseData := s.getSSEData(ctx)
 
 	if ctx.Err() != nil {
-		slog.Warn("sse client cancelled", "ip_address", ipAddress)
+		slog.WarnContext(ctx, "sse client cancelled", "ip_address", ipAddress)
 		return
 	}
 
@@ -114,7 +114,7 @@ func (s *Service) AddClient(ctx context.Context, clientChan chan string, ipAddre
 	s.clients[clientChan] = meta
 	s.ipAddressCounts[ipAddress]++
 
-	slog.Info("sse client connected",
+	slog.InfoContext(ctx, "sse client connected",
 		"id", meta.ID,
 		"ip_address", meta.IPAddress,
 		"user_agent", meta.UserAgent,
@@ -156,7 +156,7 @@ func (s *Service) RemoveClient(ctx context.Context, clientChan chan string) {
 		delete(s.ipAddressCounts, meta.IPAddress)
 	}
 
-	slog.Info("sse client disconnected",
+	slog.InfoContext(ctx, "sse client disconnected",
 		"id", meta.ID,
 		"ip_address", meta.IPAddress,
 		"user_agent", meta.UserAgent,
