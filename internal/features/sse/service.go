@@ -263,19 +263,9 @@ func (s *Service) getSSEData(ctx context.Context) sseData {
 
 	defer cancel()
 
-	wg.Go(func() {
-		data, err := s.spotifyService.GetCurrentlyPlaying(timeoutCtx)
-
-		if err != nil {
-			slog.Warn("sse spotify fetch error", "error", err)
-
-			spotifyData = model.NewDefaultCurrentlyPlaying(model.PlatformSpotify)
-
-			return
-		}
-
-		spotifyData = data
-	})
+	// Skip Spotify polling while unsubscribed (API returns 403 without an active subscription).
+	// Emit the default payload so SSE clients still receive the event without error logs.
+	spotifyData = model.NewDefaultCurrentlyPlaying(model.PlatformSpotify)
 
 	wg.Go(func() {
 		data, err := s.jellyfinService.GetCurrentlyPlaying(timeoutCtx)
