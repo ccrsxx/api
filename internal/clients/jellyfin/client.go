@@ -47,7 +47,7 @@ func (c *Client) GetSessions(ctx context.Context) ([]SessionInfo, error) {
 	}
 
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("X-MediaBrowser-Token", c.apiKey)
+	req.Header.Set("Authorization", "MediaBrowser Token="+c.apiKey)
 
 	res, err := c.httpClient.Do(req)
 
