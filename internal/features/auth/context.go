@@ -7,12 +7,10 @@ import (
 	"github.com/ccrsxx/api/internal/db/sqlc"
 )
 
-type contextKey string
-
-const userContextKey contextKey = "user"
+type userContextKey struct{}
 
 func GetUserFromContext(ctx context.Context) (sqlc.GetUserWithAccountByIDRow, error) {
-	user, ok := ctx.Value(userContextKey).(sqlc.GetUserWithAccountByIDRow)
+	user, ok := ctx.Value(userContextKey{}).(sqlc.GetUserWithAccountByIDRow)
 
 	if !ok {
 		return sqlc.GetUserWithAccountByIDRow{}, errors.New("get current user from context error")
@@ -22,5 +20,5 @@ func GetUserFromContext(ctx context.Context) (sqlc.GetUserWithAccountByIDRow, er
 }
 
 func SetUserContext(ctx context.Context, user sqlc.GetUserWithAccountByIDRow) context.Context {
-	return context.WithValue(ctx, userContextKey, user)
+	return context.WithValue(ctx, userContextKey{}, user)
 }

@@ -1,12 +1,14 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"uuid"
 
+	"github.com/ccrsxx/api/internal/logger"
 	"github.com/ccrsxx/api/internal/utils"
 )
 
@@ -36,8 +38,33 @@ func (e *HTTPError) Error() string {
 	return e.Message
 }
 
+func LogLevelFromStatusCode(statusCode int) slog.Level {
+	switch {
+	case statusCode >= http.StatusInternalServerError:
+		return slog.LevelError
+	case statusCode >= http.StatusBadRequest:
+		return slog.LevelWarn
+	default:
+		return slog.LevelInfo
+	}
+}
+
 func HandleHTTPError(w http.ResponseWriter, r *http.Request, err error) {
-	errorID := uuid.New().String()
+	ctx := r.Context()
+
+	requestID := logger.GetRequestIDFromContext(ctx)
+
+	// Fallback when HandleHTTPError is called without middleware.RequestID
+	// (e.g. direct unit tests or unmounted routers) so error.id is never empty.
+	if requestID == "" {
+		requestID = uuid.New().String()
+		ctx = logger.SetRequestIDContext(ctx, requestID)
+
+		slog.WarnContext(ctx, "request_id missing from context, generated fallback",
+			"path", r.URL.Path,
+			"method", r.Method,
+		)
+	}
 
 	ipAddress := utils.GetIPAddressFromRequest(r)
 
@@ -50,38 +77,36 @@ func HandleHTTPError(w http.ResponseWriter, r *http.Request, err error) {
 			fmt.Printf("panic stack trace:\n%s\n", panicErr.Stack)
 		}
 
-		slog.Error("http panic error",
-			"message", panicErr.Message,
+		slog.ErrorContext(ctx, "http panic error",
+			"error_message", panicErr.Message,
 			"value", panicErr.Value,
 			"stack", parsedStack,
 			"error", err,
-			"error_id", errorID,
 			"path", r.URL.Path,
 			"method", r.Method,
 			"ip_address", ipAddress,
 		)
 
-		if err := NewErrorResponse(w, http.StatusInternalServerError, "An internal server error occurred", nil, errorID); err != nil {
-			logErrorResponse(err, errorID)
+		if err := NewErrorResponse(w, http.StatusInternalServerError, "An internal server error occurred", nil, requestID); err != nil {
+			logErrorResponse(ctx, err)
 		}
 
 		return
 	}
 
 	if httpErr, ok := errors.AsType[*HTTPError](err); ok {
-		slog.Error("http handled error",
-			"message", httpErr.Message,
+		slog.Log(ctx, LogLevelFromStatusCode(httpErr.StatusCode), "http handled error",
+			"error_message", httpErr.Message,
 			"status_code", httpErr.StatusCode,
 			"details", httpErr.Details,
 			"error", err,
-			"error_id", errorID,
 			"path", r.URL.Path,
 			"method", r.Method,
 			"ip_address", ipAddress,
 		)
 
-		if err := NewErrorResponse(w, httpErr.StatusCode, httpErr.Message, httpErr.Details, errorID); err != nil {
-			logErrorResponse(err, errorID)
+		if err := NewErrorResponse(w, httpErr.StatusCode, httpErr.Message, httpErr.Details, requestID); err != nil {
+			logErrorResponse(ctx, err)
 		}
 
 		return
@@ -89,19 +114,18 @@ func HandleHTTPError(w http.ResponseWriter, r *http.Request, err error) {
 
 	// Any unhandled errors
 
-	slog.Error("http unhandled error",
+	slog.ErrorContext(ctx, "http unhandled error",
 		"error", err,
-		"error_id", errorID,
 		"path", r.URL.Path,
 		"method", r.Method,
 		"ip_address", ipAddress,
 	)
 
-	if err := NewErrorResponse(w, http.StatusInternalServerError, "An internal server error occurred", nil, errorID); err != nil {
-		logErrorResponse(err, errorID)
+	if err := NewErrorResponse(w, http.StatusInternalServerError, "An internal server error occurred", nil, requestID); err != nil {
+		logErrorResponse(ctx, err)
 	}
 }
 
-func logErrorResponse(err error, errorID string) {
-	slog.Error("send error response failed", "error", err, "error_id", errorID)
+func logErrorResponse(ctx context.Context, err error) {
+	slog.ErrorContext(ctx, "send error response failed", "error", err)
 }

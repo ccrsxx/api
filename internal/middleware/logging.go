@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/ccrsxx/api/internal/api"
 	"github.com/ccrsxx/api/internal/utils"
 )
 
@@ -38,13 +39,13 @@ func Logging(next http.Handler) http.Handler {
 
 		ipAddress := utils.GetIPAddressFromRequest(r)
 
-		end := time.Since(start).String()
+		durationMs := float64(time.Since(start).Microseconds()) / 1000
 
-		slog.Info("http request",
+		slog.Log(r.Context(), api.LogLevelFromStatusCode(wrapped.statusCode), "http request",
 			"path", r.URL.Path,
 			"method", r.Method,
 			"status_code", wrapped.statusCode,
-			"duration", end,
+			"duration_ms", durationMs,
 			"ip_address", ipAddress,
 		)
 	})

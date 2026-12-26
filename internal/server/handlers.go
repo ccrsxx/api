@@ -305,11 +305,13 @@ func LoadHandlers(ctx context.Context, cfg config.AppConfig, pool *pgxpool.Pool,
 		},
 	)
 
-	handlers := middleware.Recovery(
-		middleware.Cors(cfg.AllowedOrigins)(
+	handlers := middleware.Cors(cfg.AllowedOrigins)(
+		middleware.RequestID(
 			middleware.Logging(
-				middleware.RateLimit(ctx, 100, 1*time.Minute)(
-					router,
+				middleware.Recovery(
+					middleware.RateLimit(ctx, 100, 1*time.Minute)(
+						router,
+					),
 				),
 			),
 		),

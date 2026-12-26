@@ -41,24 +41,24 @@ func (c *Controller) getCurrentPlayingSSE(w http.ResponseWriter, r *http.Request
 	for {
 		select {
 		case <-appShutdown:
-			slog.Info("server is shutting down, closing sse connection", "ip", ipAddress)
+			slog.InfoContext(ctx, "server is shutting down, closing sse connection", "ip_address", ipAddress)
 			return
 		case <-clientDisconnected:
-			slog.Info("sse client disconnected", "ip", ipAddress)
+			slog.InfoContext(ctx, "sse client disconnected", "ip_address", ipAddress)
 			return
 		case msg, ok := <-clientChan:
 			if !ok {
-				slog.Info("sse client channel closed", "ip", ipAddress)
+				slog.InfoContext(ctx, "sse client channel closed", "ip_address", ipAddress)
 				return
 			}
 
 			if _, err := fmt.Fprint(w, msg); err != nil {
-				slog.Warn("sse write error", "error", err)
+				slog.WarnContext(ctx, "sse write error", "error", err)
 				return
 			}
 
 			if err := rc.Flush(); err != nil {
-				slog.Warn("sse flush error", "error", err)
+				slog.WarnContext(ctx, "sse flush error", "error", err)
 			}
 		}
 	}
