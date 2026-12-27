@@ -18,6 +18,9 @@ services:
       - ALL
     security_opt:
       - 'no-new-privileges:true'
+    labels:
+      - 'alloy.metrics.scrape=true'
+      - 'alloy.metrics.port=2112'
     networks:
       - default
       - monitoring
