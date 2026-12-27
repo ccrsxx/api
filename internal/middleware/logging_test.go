@@ -162,6 +162,7 @@ func TestLogging_RequestBody_OmittedOn2xxAndPreservedForHandler(t *testing.T) {
 	buf := test.CaptureJSONLogs(t)
 
 	payload := `{"name":"ami","token":"turnstile-secret"}`
+
 	var handlerBody string
 
 	nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -176,6 +177,7 @@ func TestLogging_RequestBody_OmittedOn2xxAndPreservedForHandler(t *testing.T) {
 	})
 
 	r := httptest.NewRequest(http.MethodPost, "/contacts", strings.NewReader(payload))
+
 	r.Header.Set("Content-Type", "application/json; charset=utf-8")
 
 	w := httptest.NewRecorder()
@@ -289,6 +291,7 @@ func TestLogging_RequestBody_EncodeError(t *testing.T) {
 	buf := test.CaptureJSONLogs(t)
 
 	payload := `{"name":"ami","token":"cf-token"}`
+
 	var handlerBody string
 
 	nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -299,10 +302,12 @@ func TestLogging_RequestBody_EncodeError(t *testing.T) {
 		}
 
 		handlerBody = string(b)
+
 		w.WriteHeader(http.StatusBadRequest)
 	})
 
 	r := httptest.NewRequest(http.MethodPost, "/contacts", strings.NewReader(payload))
+
 	r.Header.Set("Content-Type", "application/json")
 
 	w := httptest.NewRecorder()
