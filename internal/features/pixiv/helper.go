@@ -1,7 +1,7 @@
 package pixiv
 
 import (
-	"errors"
+	"fmt"
 	"math"
 	"strings"
 
@@ -10,7 +10,7 @@ import (
 
 func parseArtworkToBookmark(artwork pClient.Artwork, publicURL string) (Bookmark, error) {
 	if !artwork.IsBookmarkable {
-		return Bookmark{}, errors.New("artwork is not bookmarkable")
+		return Bookmark{}, fmt.Errorf("artwork is not bookmarkable: %q", artwork.ID)
 	}
 
 	imageURL := artwork.URL
