@@ -15,10 +15,15 @@ import (
 )
 
 const (
-	redactedValue      = "[REDACTED]"
-	bodyTooLargeValue  = "[body too large to log]"
-	maxLoggedBodyBytes = 4096
+	redactedValue        = "[REDACTED]"
+	bodyTooLargeValue    = "[body too large to log]"
+	bodyEncodeErrorValue = "[failed to encode body]"
+	maxLoggedBodyBytes   = 4096
 )
+
+// jsonMarshal is a package-level function that can be overridden in tests
+// to simulate marshal errors.
+var jsonMarshal = json.Marshal
 
 var sensitiveBodyKeys = []string{
 	"token",
@@ -85,6 +90,7 @@ func (b peekedBody) sanitized() string {
 	// Preserve malformed JSON as raw text for 400 debugging unless it mentions a sensitive term.
 	if err := json.Unmarshal(b.raw, &parsed); err != nil {
 		raw := string(b.raw)
+
 		if containsSensitiveTerm(raw) {
 			return redactedValue
 		}
@@ -94,10 +100,10 @@ func (b peekedBody) sanitized() string {
 
 	// Marshal back to a JSON string so Loki keeps one `request_body` field instead of
 	// flattening arbitrary endpoint keys into `request_body_*` sidebar fields.
-	encoded, err := json.Marshal(redactJSONValue(parsed))
+	encoded, err := jsonMarshal(redactJSONValue(parsed))
 
 	if err != nil {
-		return redactedValue
+		return bodyEncodeErrorValue
 	}
 
 	return string(encoded)

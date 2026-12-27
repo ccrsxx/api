@@ -279,6 +279,51 @@ func TestLogging_RequestBody_RedactedOnError(t *testing.T) {
 	}
 }
 
+func TestLogging_RequestBody_EncodeError(t *testing.T) {
+	restore := middleware.SetJSONMarshal(func(v any, opts ...json.Options) ([]byte, error) {
+		return nil, errors.New("marshal error")
+	})
+
+	defer restore()
+
+	buf := test.CaptureJSONLogs(t)
+
+	payload := `{"name":"ami","token":"cf-token"}`
+	var handlerBody string
+
+	nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+
+		if err != nil {
+			t.Fatalf("failed reading body in handler: %v", err)
+		}
+
+		handlerBody = string(b)
+		w.WriteHeader(http.StatusBadRequest)
+	})
+
+	r := httptest.NewRequest(http.MethodPost, "/contacts", strings.NewReader(payload))
+	r.Header.Set("Content-Type", "application/json")
+
+	w := httptest.NewRecorder()
+
+	middleware.Logging(nextHandler).ServeHTTP(w, r)
+
+	if handlerBody != payload {
+		t.Fatalf("handler got body %q, want %q", handlerBody, payload)
+	}
+
+	var entry map[string]any
+
+	if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
+		t.Fatalf("failed to unmarshal log JSON: %v", err)
+	}
+
+	if entry["request_body"] != "[failed to encode body]" {
+		t.Errorf("got request_body %v, want %q", entry["request_body"], "[failed to encode body]")
+	}
+}
+
 func TestLogging_RequestBody_MalformedJSON(t *testing.T) {
 	cases := []struct {
 		name     string
