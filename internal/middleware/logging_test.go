@@ -1,4 +1,4 @@
-package middleware
+package middleware_test
 
 import (
 	"encoding/json/v2"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/ccrsxx/api/internal/api"
 	"github.com/ccrsxx/api/internal/logger"
+	"github.com/ccrsxx/api/internal/middleware"
 	"github.com/ccrsxx/api/internal/test"
 )
 
@@ -44,7 +45,7 @@ func TestLogging(t *testing.T) {
 
 			w := httptest.NewRecorder()
 
-			Logging(nextHandler).ServeHTTP(w, r)
+			middleware.Logging(nextHandler).ServeHTTP(w, r)
 
 			if w.Code != tc.statusCode {
 				t.Fatalf("got status %d, want %d", w.Code, tc.statusCode)
@@ -88,7 +89,7 @@ func TestLogging_PanicRecoveryCorrelation(t *testing.T) {
 		panic("boom")
 	})
 
-	chain := RequestID(Logging(Recovery(panicHandler)))
+	chain := middleware.RequestID(middleware.Logging(middleware.Recovery(panicHandler)))
 
 	r := httptest.NewRequest(http.MethodPost, "/crash", nil)
 	w := httptest.NewRecorder()
@@ -138,18 +139,22 @@ func TestLogging_PanicRecoveryCorrelation(t *testing.T) {
 	}
 }
 
-func TestWrappedWriter_Unwrap(t *testing.T) {
-	// This covers the Unwrap method in logging.go
+func TestLogging_FlushUnwrap(t *testing.T) {
+	test.CaptureJSONLogs(t)
+
+	nextHandler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Fatalf("expected Flush via Unwrap to succeed, got %v", err)
+		}
+	})
+
+	r := httptest.NewRequest(http.MethodGet, "/sse", nil)
 	w := httptest.NewRecorder()
 
-	wrapped := &wrappedWriter{
-		ResponseWriter: w,
-		statusCode:     http.StatusOK,
-	}
+	middleware.Logging(nextHandler).ServeHTTP(w, r)
 
-	// Verify that unwrapping returns the original ResponseWriter
-	if wrapped.Unwrap() != w {
-		t.Error("Unwrap() did not return the underlying ResponseWriter")
+	if !w.Flushed {
+		t.Error("expected underlying ResponseWriter to be flushed")
 	}
 }
 
@@ -175,7 +180,7 @@ func TestLogging_RequestBody_OmittedOn2xxAndPreservedForHandler(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	Logging(nextHandler).ServeHTTP(w, r)
+	middleware.Logging(nextHandler).ServeHTTP(w, r)
 
 	if handlerBody != payload {
 		t.Fatalf("handler got body %q, want %q", handlerBody, payload)
@@ -215,7 +220,7 @@ func TestLogging_RequestBody_RedactedOnError(t *testing.T) {
 
 	w := httptest.NewRecorder()
 
-	Logging(nextHandler).ServeHTTP(w, r)
+	middleware.Logging(nextHandler).ServeHTTP(w, r)
 
 	if handlerBody != payload {
 		t.Fatalf("handler got body %q, want %q", handlerBody, payload)
@@ -237,7 +242,7 @@ func TestLogging_RequestBody_RedactedOnError(t *testing.T) {
 		t.Errorf("expected safe fields preserved, got %v", loggedBody)
 	}
 
-	if loggedBody["token"] != redactedValue {
+	if loggedBody["token"] != "[REDACTED]" {
 		t.Errorf("expected token redacted, got %v", loggedBody["token"])
 	}
 
@@ -247,7 +252,7 @@ func TestLogging_RequestBody_RedactedOnError(t *testing.T) {
 		t.Fatalf("expected nested map, got %T", loggedBody["nested"])
 	}
 
-	if nested["password"] != redactedValue || nested["safe"] != "ok" {
+	if nested["password"] != "[REDACTED]" || nested["safe"] != "ok" {
 		t.Errorf("unexpected nested redaction: %v", nested)
 	}
 
@@ -263,7 +268,7 @@ func TestLogging_RequestBody_RedactedOnError(t *testing.T) {
 		t.Fatalf("expected map item, got %T", items[0])
 	}
 
-	if firstItem["client_secret"] != redactedValue || firstItem["count"] != float64(2) {
+	if firstItem["client_secret"] != "[REDACTED]" || firstItem["count"] != float64(2) {
 		t.Errorf("unexpected array item redaction: %v", firstItem)
 	}
 }
@@ -282,7 +287,7 @@ func TestLogging_RequestBody_MalformedJSON(t *testing.T) {
 		{
 			name:     "malformed JSON containing sensitive term is redacted",
 			payload:  `{"name":"ami","token":"cf-secret", broken`,
-			wantBody: redactedValue,
+			wantBody: "[REDACTED]",
 		},
 	}
 
@@ -308,7 +313,7 @@ func TestLogging_RequestBody_MalformedJSON(t *testing.T) {
 
 			w := httptest.NewRecorder()
 
-			Logging(nextHandler).ServeHTTP(w, r)
+			middleware.Logging(nextHandler).ServeHTTP(w, r)
 
 			if handlerBody != tc.payload {
 				t.Fatalf("handler got body %q, want %q", handlerBody, tc.payload)
@@ -361,7 +366,7 @@ func TestLogging_StatusCodeMatchesFirstCommittedHeader(t *testing.T) {
 
 			w := httptest.NewRecorder()
 
-			Logging(tc.handler).ServeHTTP(w, r)
+			middleware.Logging(tc.handler).ServeHTTP(w, r)
 
 			if w.Code != tc.wantStatus {
 				t.Fatalf("recorder got status %d, want %d", w.Code, tc.wantStatus)
@@ -385,7 +390,7 @@ func TestLogging_StatusCodeMatchesFirstCommittedHeader(t *testing.T) {
 }
 
 func TestLogging_RequestBody_LargePayloads(t *testing.T) {
-	largePayload := `{"data":"` + strings.Repeat("a", maxLoggedBodyBytes+100) + `"}`
+	largePayload := `{"data":"` + strings.Repeat("a", 4096+100) + `"}`
 
 	cases := []struct {
 		name          string
@@ -421,7 +426,7 @@ func TestLogging_RequestBody_LargePayloads(t *testing.T) {
 
 			w := httptest.NewRecorder()
 
-			Logging(nextHandler).ServeHTTP(w, r)
+			middleware.Logging(nextHandler).ServeHTTP(w, r)
 
 			if handlerBody != largePayload {
 				t.Fatalf("handler got len %d, want %d", len(handlerBody), len(largePayload))
@@ -433,8 +438,8 @@ func TestLogging_RequestBody_LargePayloads(t *testing.T) {
 				t.Fatalf("failed to unmarshal log JSON: %v", err)
 			}
 
-			if entry["request_body"] != bodyTooLargeValue {
-				t.Errorf("got request_body %v, want %q", entry["request_body"], bodyTooLargeValue)
+			if entry["request_body"] != "[body too large to log]" {
+				t.Errorf("got request_body %v, want %q", entry["request_body"], "[body too large to log]")
 			}
 		})
 	}
@@ -502,7 +507,7 @@ func TestLogging_RequestBody_SkippedCases(t *testing.T) {
 
 			w := httptest.NewRecorder()
 
-			Logging(nextHandler).ServeHTTP(w, r)
+			middleware.Logging(nextHandler).ServeHTTP(w, r)
 
 			var entry map[string]any
 
