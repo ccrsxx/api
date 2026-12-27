@@ -77,7 +77,7 @@ func (c *Client) GetBookmarks(ctx context.Context, visibility BookmarkVisibility
 
 	defer func() {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("pixiv bookmarks close body error", "error", err)
+			slog.WarnContext(ctx, "pixiv bookmarks close body error", "error", err)
 		}
 	}()
 
@@ -101,7 +101,7 @@ func (c *Client) GetBookmarks(ctx context.Context, visibility BookmarkVisibility
 		var artwork Artwork
 
 		if err := json.Unmarshal(rawArtwork, &artwork); err != nil {
-			slog.Warn("pixiv bookmarks skip invalid artwork parse", "error", err)
+			slog.WarnContext(ctx, "pixiv bookmarks skip invalid artwork parse", "error", err)
 			continue
 		}
 
@@ -136,7 +136,7 @@ func (c *Client) GetImageStream(ctx context.Context, imageURL string) (io.ReadCl
 
 	if res.StatusCode != http.StatusOK {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("pixiv image close body error:", "error", err)
+			slog.WarnContext(ctx, "pixiv image close body error:", "error", err)
 		}
 
 		return nil, fmt.Errorf("pixiv image response status error: %d", res.StatusCode)

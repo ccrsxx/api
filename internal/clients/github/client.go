@@ -60,7 +60,7 @@ func (c *Client) GetCurrentUser(ctx context.Context, accessToken string) (User, 
 
 	defer func() {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("github get user close body error:", "error", err)
+			slog.WarnContext(ctx, "github get user close body error:", "error", err)
 		}
 	}()
 

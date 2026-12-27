@@ -54,7 +54,7 @@ func (s *Service) ValidateOauthToken(ctx context.Context, r *http.Request) (sqlc
 	// r.Cookie returns always return nil or ErrNoCookie
 	// Checking just generic error is enough to assume no cookie found
 	if err != nil {
-		slog.Warn("jwt validate missing token error", "error", err)
+		slog.WarnContext(ctx, "jwt validate missing token error", "error", err)
 
 		return sqlc.GetUserWithAccountByIDRow{}, &api.HTTPError{
 			Message:    "Invalid token",
@@ -70,7 +70,7 @@ func (s *Service) ValidateOauthToken(ctx context.Context, r *http.Request) (sqlc
 	)
 
 	if err != nil {
-		slog.Warn("jwt validate parse token error", "error", err)
+		slog.WarnContext(ctx, "jwt validate parse token error", "error", err)
 
 		return sqlc.GetUserWithAccountByIDRow{}, &api.HTTPError{
 			Message:    "Invalid token",

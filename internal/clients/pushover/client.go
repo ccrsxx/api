@@ -76,7 +76,7 @@ func (c *Client) SendMessage(ctx context.Context, messageRequest MessageRequest)
 
 	defer func() {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("pushover send message close body error", "error", err)
+			slog.WarnContext(ctx, "pushover send message close body error", "error", err)
 		}
 	}()
 

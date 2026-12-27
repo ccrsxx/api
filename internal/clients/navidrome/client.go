@@ -68,7 +68,7 @@ func (c *Client) GetNowPlaying(ctx context.Context) ([]NowPlayingEntry, error) {
 
 	defer func() {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("navidrome now playing close body error:", "error", err)
+			slog.WarnContext(ctx, "navidrome now playing close body error:", "error", err)
 		}
 	}()
 
@@ -107,7 +107,7 @@ func (c *Client) GetCoverArtStream(ctx context.Context, covertArtID string) (io.
 
 	closeBody := func() {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("navidrome covert art close body error:", "error", err)
+			slog.WarnContext(ctx, "navidrome covert art close body error:", "error", err)
 		}
 	}
 

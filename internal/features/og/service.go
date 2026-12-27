@@ -52,7 +52,7 @@ func (s *Service) GetOg(ctx context.Context, query string) (io.ReadCloser, error
 	// nolint:nilaway
 	if res.StatusCode != http.StatusOK {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("og response close body error", "error", err)
+			slog.WarnContext(ctx, "og response close body error", "error", err)
 		}
 
 		return nil, fmt.Errorf("og request status error: %d", res.StatusCode)

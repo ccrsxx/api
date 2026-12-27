@@ -28,7 +28,7 @@ func (c *Controller) GetContentsData(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, data); err != nil {
-		slog.Warn("get content data response error", "error", err)
+		slog.WarnContext(r.Context(), "get content data response error", "error", err)
 	}
 }
 
@@ -48,6 +48,6 @@ func (c *Controller) UpsertContent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusCreated, content); err != nil {
-		slog.Warn("upsert content response error", "error", err)
+		slog.WarnContext(r.Context(), "upsert content response error", "error", err)
 	}
 }

@@ -37,13 +37,13 @@ func GetOrFetch[T any](
 		return fetcher()
 	}
 
-	slog.Debug("get cached data", "key", key)
+	slog.DebugContext(ctx, "get cached data", "key", key)
 
 	val, err := client.Get(ctx, key)
 
 	if err == nil {
 		if casted, ok := val.(T); ok {
-			slog.Debug("cache hit", "key", key)
+			slog.DebugContext(ctx, "cache hit", "key", key)
 			return casted, nil
 		}
 	}
@@ -54,19 +54,19 @@ func GetOrFetch[T any](
 		return empty, err
 	}
 
-	slog.Debug("cache miss", "key", key)
+	slog.DebugContext(ctx, "cache miss", "key", key)
 
 	ttl := ttlFunc(data)
 
-	go func() {
-		err := client.Set(context.Background(), key, data, ttl)
+	go func(ctx context.Context) {
+		err := client.Set(ctx, key, data, ttl)
 
-		slog.Debug("set cache", "key", key)
+		slog.DebugContext(ctx, "set cache", "key", key)
 
 		if err != nil {
-			slog.Warn("set cache error", "key", key, "error", err)
+			slog.WarnContext(ctx, "set cache error", "key", key, "error", err)
 		}
-	}()
+	}(context.WithoutCancel(ctx))
 
 	return data, nil
 }

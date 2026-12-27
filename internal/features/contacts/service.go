@@ -87,7 +87,7 @@ func (s *Service) CreateContact(ctx context.Context, input CreateContactInput, i
 		return fmt.Errorf("create contact pushover notification error: %w", err)
 	}
 
-	go s.sendNewContactEmail(title, description)
+	go s.sendNewContactEmail(context.WithoutCancel(ctx), title, description)
 
 	_, err = s.db.UpdateContactDeliveredAtByID(ctx, contact.ID)
 
@@ -98,7 +98,7 @@ func (s *Service) CreateContact(ctx context.Context, input CreateContactInput, i
 	return nil
 }
 
-func (s *Service) sendNewContactEmail(title string, description string) {
+func (s *Service) sendNewContactEmail(ctx context.Context, title string, description string) {
 	err := s.emailClient.Send(gmail.Message{
 		From:    s.emailAddress,
 		To:      s.emailTarget,
@@ -108,6 +108,6 @@ func (s *Service) sendNewContactEmail(title string, description string) {
 
 	// Ignore email sending error, just log it
 	if err != nil {
-		slog.Error("create contact email notification error", "error", err)
+		slog.ErrorContext(ctx, "create contact email notification error", "error", err)
 	}
 }

@@ -57,7 +57,7 @@ func (c *Client) GetSessions(ctx context.Context) ([]SessionInfo, error) {
 
 	defer func() {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("jellyfin currently playing close body error:", "error", err)
+			slog.WarnContext(ctx, "jellyfin currently playing close body error:", "error", err)
 		}
 	}()
 

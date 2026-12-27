@@ -36,7 +36,7 @@ func (c *Controller) GetCurrentUser(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if err != nil {
-		slog.Warn("get me response error", "error", err)
+		slog.WarnContext(r.Context(), "get me response error", "error", err)
 		return
 	}
 }

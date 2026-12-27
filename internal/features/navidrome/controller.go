@@ -27,7 +27,7 @@ func (c *Controller) GetCurrentlyPlaying(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, data); err != nil {
-		slog.Warn("navidrome currently playing response error", "error", err)
+		slog.WarnContext(r.Context(), "navidrome currently playing response error", "error", err)
 	}
 }
 
@@ -43,7 +43,7 @@ func (c *Controller) GetCoverArt(w http.ResponseWriter, r *http.Request) {
 
 	defer func() {
 		if err := coverArtStream.Close(); err != nil {
-			slog.Warn("navidrome cover art close body error", "error", err)
+			slog.WarnContext(r.Context(), "navidrome cover art close body error", "error", err)
 		}
 	}()
 
@@ -52,6 +52,6 @@ func (c *Controller) GetCoverArt(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", api.CacheControlImmutable)
 
 	if _, err := io.Copy(w, coverArtStream); err != nil {
-		slog.Warn("navidrome cover art response write error", "error", err)
+		slog.WarnContext(r.Context(), "navidrome cover art response write error", "error", err)
 	}
 }

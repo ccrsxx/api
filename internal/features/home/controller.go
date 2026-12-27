@@ -21,6 +21,6 @@ func (c *Controller) Ping(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if err != nil {
-		slog.Warn("home response error", "error", err)
+		slog.WarnContext(r.Context(), "home response error", "error", err)
 	}
 }

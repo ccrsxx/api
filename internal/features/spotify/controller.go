@@ -26,6 +26,6 @@ func (c *Controller) GetCurrentlyPlaying(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, data); err != nil {
-		slog.Warn("spotify currently playing response error", "error", err)
+		slog.WarnContext(r.Context(), "spotify currently playing response error", "error", err)
 	}
 }

@@ -48,7 +48,7 @@ func (s *Service) GetBookmarks(ctx context.Context, visibility pixiv.BookmarkVis
 		bookmark, err := parseArtworkToBookmark(artwork, s.backendPublicURL)
 
 		if err != nil {
-			slog.Warn("pixiv bookmarks skip invalid artwork parse", "error", err)
+			slog.WarnContext(ctx, "pixiv bookmarks skip invalid artwork parse", "error", err)
 			continue
 		}
 

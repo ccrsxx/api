@@ -81,7 +81,7 @@ func (c *Client) VerifyTurnstile(ctx context.Context, token string, remoteIP str
 
 	defer func() {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("cloudflare verify turnstile close body error:", "error", err)
+			slog.WarnContext(ctx, "cloudflare verify turnstile close body error:", "error", err)
 		}
 	}()
 

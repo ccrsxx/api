@@ -26,7 +26,7 @@ func (c *Controller) GetGuestbook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, guestbook); err != nil {
-		slog.Warn("get guestbook response error", "error", err)
+		slog.WarnContext(r.Context(), "get guestbook response error", "error", err)
 	}
 }
 
@@ -46,7 +46,7 @@ func (c *Controller) CreateGuestbook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusCreated, guestbook); err != nil {
-		slog.Warn("create guestbook response error", "error", err)
+		slog.WarnContext(r.Context(), "create guestbook response error", "error", err)
 	}
 }
 

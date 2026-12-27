@@ -89,7 +89,7 @@ func (c *Client) GetCurrentlyPlaying(ctx context.Context) (SpotifyCurrentlyPlayi
 
 	defer func() {
 		if err := res.Body.Close(); err != nil {
-			slog.Warn("spotify currently playing close body error", "error", err)
+			slog.WarnContext(ctx, "spotify currently playing close body error", "error", err)
 		}
 	}()
 
@@ -98,7 +98,7 @@ func (c *Client) GetCurrentlyPlaying(ctx context.Context) (SpotifyCurrentlyPlayi
 
 	// nolint:nilaway
 	if res.StatusCode == http.StatusNoContent {
-		slog.Debug("spotify currently playing no content")
+		slog.DebugContext(ctx, "spotify currently playing no content")
 		return SpotifyCurrentlyPlaying{}, ErrNoContent
 	}
 
@@ -154,7 +154,7 @@ func (c *Client) getAccessToken(ctx context.Context) (string, error) {
 
 		defer func() {
 			if err := res.Body.Close(); err != nil {
-				slog.Warn("spotify access token close body error", "error", err)
+				slog.WarnContext(ctx, "spotify access token close body error", "error", err)
 			}
 		}()
 

@@ -36,7 +36,7 @@ func (c *Controller) GetOg(w http.ResponseWriter, r *http.Request) {
 
 	defer func() {
 		if err := imageStream.Close(); err != nil {
-			slog.Error("failed to close image stream", "error", err)
+			slog.ErrorContext(r.Context(), "failed to close image stream", "error", err)
 		}
 	}()
 
@@ -47,6 +47,6 @@ func (c *Controller) GetOg(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if _, err := io.Copy(w, imageStream); err != nil {
-		slog.Warn("og response write error", "error", err)
+		slog.WarnContext(r.Context(), "og response write error", "error", err)
 	}
 }

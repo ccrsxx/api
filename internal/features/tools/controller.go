@@ -25,7 +25,7 @@ func (c *Controller) GetIPAddress(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write([]byte(ipAddress)); err != nil {
-		slog.Warn("ip response error", "error", err)
+		slog.WarnContext(r.Context(), "ip response error", "error", err)
 	}
 }
 
@@ -41,7 +41,7 @@ func (c *Controller) GetIPInfo(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, ipInfo); err != nil {
-		slog.Warn("ip info response error", "error", err)
+		slog.WarnContext(r.Context(), "ip info response error", "error", err)
 	}
 }
 
@@ -49,6 +49,6 @@ func (c *Controller) GetHTTPHeaders(w http.ResponseWriter, r *http.Request) {
 	headers := utils.GetHTTPHeadersFromRequest(r)
 
 	if err := api.NewSuccessRawResponse(w, http.StatusOK, headers); err != nil {
-		slog.Warn("headers response error", "error", err)
+		slog.WarnContext(r.Context(), "headers response error", "error", err)
 	}
 }

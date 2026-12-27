@@ -4,7 +4,11 @@ linters:
   default: standard
   enable:
     - revive
+    - sloglint
   settings:
+    sloglint:
+      # Require slog.*Context whenever a context.Context is in scope
+      context: scope
     revive:
       rules:
         # Enforce consistent variable naming

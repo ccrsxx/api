@@ -79,7 +79,7 @@ func (s *Service) CreateGuestbook(ctx context.Context, input CreateGuestbookInpu
 		return Guestbook{}, fmt.Errorf("create guestbook error: %w", err)
 	}
 
-	go s.sendNewGuestbookNotifications(user, guestbook)
+	go s.sendNewGuestbookNotifications(context.WithoutCancel(ctx), user, guestbook)
 
 	return Guestbook{
 		ID:        guestbook.ID.String(),
@@ -91,17 +91,17 @@ func (s *Service) CreateGuestbook(ctx context.Context, input CreateGuestbookInpu
 	}, nil
 }
 
-func (s *Service) sendNewGuestbookNotifications(user sqlc.GetUserWithAccountByIDRow, guestbook sqlc.CreateGuestbookRow) {
+func (s *Service) sendNewGuestbookNotifications(ctx context.Context, user sqlc.GetUserWithAccountByIDRow, guestbook sqlc.CreateGuestbookRow) {
 	subject := fmt.Sprintf("New guestbook from %s (%s)", user.Name, user.Email.String)
 
-	err := s.pushoverClient.SendMessage(context.Background(), pushover.MessageRequest{
+	err := s.pushoverClient.SendMessage(ctx, pushover.MessageRequest{
 		Title:   subject,
 		Message: guestbook.Text,
 	})
 
 	// Log the error but don't return it, since this is a background task
 	if err != nil {
-		slog.Error("send new guestbook pushover error", "error", err)
+		slog.ErrorContext(ctx, "send new guestbook pushover error", "error", err)
 	}
 
 	err = s.emailClient.Send(gmail.Message{
@@ -113,7 +113,7 @@ func (s *Service) sendNewGuestbookNotifications(user sqlc.GetUserWithAccountByID
 
 	// Log the error but don't return it, since this is a background task
 	if err != nil {
-		slog.Error("send new guestbook email error", "error", err)
+		slog.ErrorContext(ctx, "send new guestbook email error", "error", err)
 	}
 }
 

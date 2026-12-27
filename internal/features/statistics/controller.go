@@ -28,6 +28,6 @@ func (c *Controller) GetContentsStatistics(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, stats); err != nil {
-		slog.Warn("get content statistics response error", "error", err)
+		slog.WarnContext(r.Context(), "get content statistics response error", "error", err)
 	}
 }

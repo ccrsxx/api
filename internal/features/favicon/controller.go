@@ -20,6 +20,6 @@ func (c *Controller) GetFavicon(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := w.Write(c.icon); err != nil {
-		slog.Warn("favicon response error", "error", err)
+		slog.WarnContext(r.Context(), "favicon response error", "error", err)
 	}
 }

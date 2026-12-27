@@ -106,7 +106,7 @@ func (s *Service) createNewGithubUser(ctx context.Context, githubUser github.Use
 
 	defer func() {
 		if err := tx.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
-			slog.Warn("create new github user rollback tx error", "error", err)
+			slog.WarnContext(ctx, "create new github user rollback tx error", "error", err)
 		}
 	}()
 

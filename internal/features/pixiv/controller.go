@@ -43,7 +43,7 @@ func (c *Controller) GetBookmarks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessPaginatedResponse(w, http.StatusOK, meta, bookmarks); err != nil {
-		slog.Warn("pixiv bookmarks response error", "error", err)
+		slog.WarnContext(r.Context(), "pixiv bookmarks response error", "error", err)
 	}
 }
 
@@ -62,7 +62,7 @@ func (c *Controller) GetAllBookmarks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, bookmarks); err != nil {
-		slog.Warn("pixiv all bookmarks response error", "error", err)
+		slog.WarnContext(r.Context(), "pixiv all bookmarks response error", "error", err)
 	}
 }
 
@@ -78,7 +78,7 @@ func (c *Controller) GetImageProxy(w http.ResponseWriter, r *http.Request) {
 
 	defer func() {
 		if err := imageStream.Close(); err != nil {
-			slog.Warn("pixiv image close body error", "error", err)
+			slog.WarnContext(r.Context(), "pixiv image close body error", "error", err)
 		}
 	}()
 
@@ -88,6 +88,6 @@ func (c *Controller) GetImageProxy(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", api.CacheControlImmutable)
 
 	if _, err := io.Copy(w, imageStream); err != nil {
-		slog.Warn("pixiv image copy error", "error", err)
+		slog.WarnContext(r.Context(), "pixiv image copy error", "error", err)
 	}
 }

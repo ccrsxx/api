@@ -271,7 +271,7 @@ func (s *Service) getSSEData(ctx context.Context) sseData {
 		data, err := s.jellyfinService.GetCurrentlyPlaying(timeoutCtx)
 
 		if err != nil {
-			slog.Warn("sse jellyfin fetch error", "error", err)
+			slog.WarnContext(ctx, "sse jellyfin fetch error", "error", err)
 
 			jellyfinData = model.NewDefaultCurrentlyPlaying(model.PlatformJellyfin)
 
@@ -285,7 +285,7 @@ func (s *Service) getSSEData(ctx context.Context) sseData {
 		data, err := s.navidromeService.GetCurrentlyPlaying(timeoutCtx)
 
 		if err != nil {
-			slog.Warn("sse navidrome fetch error", "error", err)
+			slog.WarnContext(ctx, "sse navidrome fetch error", "error", err)
 
 			navidromeData = model.NewDefaultCurrentlyPlaying(model.PlatformNavidrome)
 

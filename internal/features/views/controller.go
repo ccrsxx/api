@@ -29,7 +29,7 @@ func (c *Controller) GetViewCount(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, views); err != nil {
-		slog.Warn("get view count response error", "error", err)
+		slog.WarnContext(r.Context(), "get view count response error", "error", err)
 	}
 }
 
@@ -46,6 +46,6 @@ func (c *Controller) IncrementView(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, views); err != nil {
-		slog.Warn("increment view response error", "error", err)
+		slog.WarnContext(r.Context(), "increment view response error", "error", err)
 	}
 }

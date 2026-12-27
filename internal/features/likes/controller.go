@@ -31,7 +31,7 @@ func (c *Controller) GetLikeStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, status); err != nil {
-		slog.Warn("get like status response error", "error", err)
+		slog.WarnContext(r.Context(), "get like status response error", "error", err)
 	}
 }
 
@@ -48,6 +48,6 @@ func (c *Controller) IncrementLike(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, status); err != nil {
-		slog.Warn("increment like response error", "error", err)
+		slog.WarnContext(r.Context(), "increment like response error", "error", err)
 	}
 }
