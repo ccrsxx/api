@@ -232,10 +232,16 @@ func TestLogging_RequestBody_RedactedOnError(t *testing.T) {
 		t.Fatalf("failed to unmarshal log JSON: %v", err)
 	}
 
-	loggedBody, ok := entry["request_body"].(map[string]any)
+	rawLoggedBody, ok := entry["request_body"].(string)
 
 	if !ok {
-		t.Fatalf("expected request_body object, got %T (%v)", entry["request_body"], entry["request_body"])
+		t.Fatalf("expected request_body JSON string, got %T (%v)", entry["request_body"], entry["request_body"])
+	}
+
+	var loggedBody map[string]any
+
+	if err := json.Unmarshal([]byte(rawLoggedBody), &loggedBody); err != nil {
+		t.Fatalf("expected request_body to contain valid JSON, got %q: %v", rawLoggedBody, err)
 	}
 
 	if loggedBody["name"] != "ami" || loggedBody["email"] != "ami@example.com" {

@@ -74,7 +74,7 @@ func (b peekedBody) present() bool {
 	return len(b.raw) > 0 || b.truncated
 }
 
-func (b peekedBody) sanitized() any {
+func (b peekedBody) sanitized() string {
 	// Never log partial raw bytes: truncated JSON cannot be parsed to redact secrets.
 	if b.truncated {
 		return bodyTooLargeValue
@@ -92,7 +92,15 @@ func (b peekedBody) sanitized() any {
 		return raw
 	}
 
-	return redactJSONValue(parsed)
+	// Marshal back to a JSON string so Loki keeps one `request_body` field instead of
+	// flattening arbitrary endpoint keys into `request_body_*` sidebar fields.
+	encoded, err := json.Marshal(redactJSONValue(parsed))
+
+	if err != nil {
+		return redactedValue
+	}
+
+	return string(encoded)
 }
 
 func Logging(next http.Handler) http.Handler {
