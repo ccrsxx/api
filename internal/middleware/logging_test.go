@@ -2,10 +2,13 @@ package middleware
 
 import (
 	"encoding/json/v2"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/ccrsxx/api/internal/api"
 	"github.com/ccrsxx/api/internal/logger"
@@ -147,5 +150,369 @@ func TestWrappedWriter_Unwrap(t *testing.T) {
 	// Verify that unwrapping returns the original ResponseWriter
 	if wrapped.Unwrap() != w {
 		t.Error("Unwrap() did not return the underlying ResponseWriter")
+	}
+}
+
+func TestLogging_RequestBody_OmittedOn2xxAndPreservedForHandler(t *testing.T) {
+	buf := test.CaptureJSONLogs(t)
+
+	payload := `{"name":"ami","token":"turnstile-secret"}`
+	var handlerBody string
+
+	nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+
+		if err != nil {
+			t.Fatalf("failed reading body in handler: %v", err)
+		}
+
+		handlerBody = string(b)
+		w.WriteHeader(http.StatusOK)
+	})
+
+	r := httptest.NewRequest(http.MethodPost, "/contacts", strings.NewReader(payload))
+	r.Header.Set("Content-Type", "application/json; charset=utf-8")
+
+	w := httptest.NewRecorder()
+
+	Logging(nextHandler).ServeHTTP(w, r)
+
+	if handlerBody != payload {
+		t.Fatalf("handler got body %q, want %q", handlerBody, payload)
+	}
+
+	var entry map[string]any
+
+	if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
+		t.Fatalf("failed to unmarshal log JSON: %v", err)
+	}
+
+	if _, exists := entry["request_body"]; exists {
+		t.Errorf("expected request_body to be omitted on 2xx, got %v", entry["request_body"])
+	}
+}
+
+func TestLogging_RequestBody_RedactedOnError(t *testing.T) {
+	buf := test.CaptureJSONLogs(t)
+
+	payload := `{"name":"ami","email":"ami@example.com","token":"cf-token","nested":{"password":"pw","safe":"ok"},"items":[{"client_secret":"s1","count":2}]}`
+	var handlerBody string
+
+	nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+
+		if err != nil {
+			t.Fatalf("failed reading body in handler: %v", err)
+		}
+
+		handlerBody = string(b)
+		w.WriteHeader(http.StatusBadRequest)
+	})
+
+	r := httptest.NewRequest(http.MethodPost, "/contacts", strings.NewReader(payload))
+
+	r.Header.Set("Content-Type", "application/json; charset=utf-8")
+
+	w := httptest.NewRecorder()
+
+	Logging(nextHandler).ServeHTTP(w, r)
+
+	if handlerBody != payload {
+		t.Fatalf("handler got body %q, want %q", handlerBody, payload)
+	}
+
+	var entry map[string]any
+
+	if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
+		t.Fatalf("failed to unmarshal log JSON: %v", err)
+	}
+
+	loggedBody, ok := entry["request_body"].(map[string]any)
+
+	if !ok {
+		t.Fatalf("expected request_body object, got %T (%v)", entry["request_body"], entry["request_body"])
+	}
+
+	if loggedBody["name"] != "ami" || loggedBody["email"] != "ami@example.com" {
+		t.Errorf("expected safe fields preserved, got %v", loggedBody)
+	}
+
+	if loggedBody["token"] != redactedValue {
+		t.Errorf("expected token redacted, got %v", loggedBody["token"])
+	}
+
+	nested, ok := loggedBody["nested"].(map[string]any)
+
+	if !ok {
+		t.Fatalf("expected nested map, got %T", loggedBody["nested"])
+	}
+
+	if nested["password"] != redactedValue || nested["safe"] != "ok" {
+		t.Errorf("unexpected nested redaction: %v", nested)
+	}
+
+	items, ok := loggedBody["items"].([]any)
+
+	if !ok || len(items) != 1 {
+		t.Fatalf("expected items slice of len 1, got %v", loggedBody["items"])
+	}
+
+	firstItem, ok := items[0].(map[string]any)
+
+	if !ok {
+		t.Fatalf("expected map item, got %T", items[0])
+	}
+
+	if firstItem["client_secret"] != redactedValue || firstItem["count"] != float64(2) {
+		t.Errorf("unexpected array item redaction: %v", firstItem)
+	}
+}
+
+func TestLogging_RequestBody_MalformedJSON(t *testing.T) {
+	cases := []struct {
+		name     string
+		payload  string
+		wantBody string
+	}{
+		{
+			name:     "safe malformed JSON logged as raw string",
+			payload:  `{"name": broken`,
+			wantBody: `{"name": broken`,
+		},
+		{
+			name:     "malformed JSON containing sensitive term is redacted",
+			payload:  `{"name":"ami","token":"cf-secret", broken`,
+			wantBody: redactedValue,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := test.CaptureJSONLogs(t)
+
+			var handlerBody string
+
+			nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, err := io.ReadAll(r.Body)
+				if err != nil {
+					t.Fatalf("failed reading body in handler: %v", err)
+				}
+
+				handlerBody = string(b)
+				w.WriteHeader(http.StatusBadRequest)
+			})
+
+			r := httptest.NewRequest(http.MethodPut, "/contacts", strings.NewReader(tc.payload))
+
+			r.Header.Set("Content-Type", "application/json")
+
+			w := httptest.NewRecorder()
+
+			Logging(nextHandler).ServeHTTP(w, r)
+
+			if handlerBody != tc.payload {
+				t.Fatalf("handler got body %q, want %q", handlerBody, tc.payload)
+			}
+
+			var entry map[string]any
+
+			if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
+				t.Fatalf("failed to unmarshal log JSON: %v", err)
+			}
+
+			if entry["request_body"] != tc.wantBody {
+				t.Errorf("got request_body %v, want %q", entry["request_body"], tc.wantBody)
+			}
+		})
+	}
+}
+
+func TestLogging_StatusCodeMatchesFirstCommittedHeader(t *testing.T) {
+	cases := []struct {
+		name       string
+		handler    http.HandlerFunc
+		wantStatus int
+	}{
+		{
+			name: "second WriteHeader is ignored after first WriteHeader",
+			handler: func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusCreated)
+				w.WriteHeader(http.StatusInternalServerError)
+			},
+			wantStatus: http.StatusCreated,
+		},
+		{
+			name: "WriteHeader is ignored after implicit 200 Write",
+			handler: func(w http.ResponseWriter, _ *http.Request) {
+				if _, err := w.Write([]byte("streaming chunk")); err != nil {
+					t.Fatalf("failed to write response: %v", err)
+				}
+				w.WriteHeader(http.StatusInternalServerError)
+			},
+			wantStatus: http.StatusOK,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := test.CaptureJSONLogs(t)
+
+			r := httptest.NewRequest(http.MethodGet, "/stream", nil)
+
+			w := httptest.NewRecorder()
+
+			Logging(tc.handler).ServeHTTP(w, r)
+
+			if w.Code != tc.wantStatus {
+				t.Fatalf("recorder got status %d, want %d", w.Code, tc.wantStatus)
+			}
+
+			var entry map[string]any
+
+			if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
+				t.Fatalf("failed to unmarshal log JSON: %v", err)
+			}
+
+			if entry["status_code"] != float64(tc.wantStatus) {
+				t.Errorf("logged status_code %v, want %d (matching wire status)", entry["status_code"], tc.wantStatus)
+			}
+
+			if entry["level"] != "INFO" {
+				t.Errorf("logged level %v, want INFO", entry["level"])
+			}
+		})
+	}
+}
+
+func TestLogging_RequestBody_LargePayloads(t *testing.T) {
+	largePayload := `{"data":"` + strings.Repeat("a", maxLoggedBodyBytes+100) + `"}`
+
+	cases := []struct {
+		name          string
+		contentLength int64
+	}{
+		{name: "known Content-Length skips buffering", contentLength: int64(len(largePayload))},
+		{name: "chunked unknown Content-Length preserves full body", contentLength: -1},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := test.CaptureJSONLogs(t)
+
+			var handlerBody string
+
+			nextHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				b, err := io.ReadAll(r.Body)
+
+				if err != nil {
+					t.Fatalf("failed reading body in handler: %v", err)
+				}
+
+				handlerBody = string(b)
+
+				w.WriteHeader(http.StatusBadRequest)
+			})
+
+			r := httptest.NewRequest(http.MethodPatch, "/contents", strings.NewReader(largePayload))
+
+			r.ContentLength = tc.contentLength
+
+			r.Header.Set("Content-Type", "application/json")
+
+			w := httptest.NewRecorder()
+
+			Logging(nextHandler).ServeHTTP(w, r)
+
+			if handlerBody != largePayload {
+				t.Fatalf("handler got len %d, want %d", len(handlerBody), len(largePayload))
+			}
+
+			var entry map[string]any
+
+			if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
+				t.Fatalf("failed to unmarshal log JSON: %v", err)
+			}
+
+			if entry["request_body"] != bodyTooLargeValue {
+				t.Errorf("got request_body %v, want %q", entry["request_body"], bodyTooLargeValue)
+			}
+		})
+	}
+}
+
+func TestLogging_RequestBody_SkippedCases(t *testing.T) {
+	cases := []struct {
+		name        string
+		method      string
+		contentType string
+		body        io.ReadCloser
+		contentLen  int64
+	}{
+		{
+			name:        "GET method skipped",
+			method:      http.MethodGet,
+			contentType: "application/json",
+			body:        io.NopCloser(strings.NewReader(`{"a":1}`)),
+			contentLen:  7,
+		},
+		{
+			name:        "non-JSON content type skipped",
+			method:      http.MethodPost,
+			contentType: "text/plain",
+			body:        io.NopCloser(strings.NewReader("hello")),
+			contentLen:  5,
+		},
+		{
+			name:        "empty body skipped",
+			method:      http.MethodPost,
+			contentType: "application/json",
+			body:        http.NoBody,
+			contentLen:  0,
+		},
+		{
+			name:        "nil body skipped",
+			method:      http.MethodPost,
+			contentType: "application/json",
+			body:        nil,
+			contentLen:  -1,
+		},
+		{
+			name:        "body read error skipped gracefully",
+			method:      http.MethodPost,
+			contentType: "application/json",
+			body:        io.NopCloser(iotest.ErrReader(errors.New("connection reset"))),
+			contentLen:  -1,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			buf := test.CaptureJSONLogs(t)
+
+			nextHandler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusBadRequest)
+			})
+
+			r := httptest.NewRequest(tc.method, "/test", nil)
+
+			r.Body = tc.body
+			r.ContentLength = tc.contentLen
+
+			r.Header.Set("Content-Type", tc.contentType)
+
+			w := httptest.NewRecorder()
+
+			Logging(nextHandler).ServeHTTP(w, r)
+
+			var entry map[string]any
+
+			if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
+				t.Fatalf("failed to unmarshal log JSON: %v", err)
+			}
+
+			if _, exists := entry["request_body"]; exists {
+				t.Errorf("expected request_body to be omitted, got %v", entry["request_body"])
+			}
+		})
 	}
 }

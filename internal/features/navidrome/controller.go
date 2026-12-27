@@ -27,7 +27,7 @@ func (c *Controller) GetCurrentlyPlaying(w http.ResponseWriter, r *http.Request)
 	}
 
 	if err := api.NewSuccessResponse(w, http.StatusOK, data); err != nil {
-		slog.Warn("spotify currently playing response error", "error", err)
+		slog.Warn("navidrome currently playing response error", "error", err)
 	}
 }
 
